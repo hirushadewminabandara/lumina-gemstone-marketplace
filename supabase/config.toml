@@ -1,0 +1,24 @@
+# Supabase configuration for Lumina Vault.
+# Create this file with `supabase init` if it does not exist, then deploy:
+#   supabase link --project-ref <your-project-ref>
+#   supabase db push
+#   supabase functions deploy create-checkout checkout-status stripe-webhook
+#   supabase secrets set STRIPE_SECRET_KEY=<sk_test_...>
+#   supabase secrets set STRIPE_WEBHOOK_SECRET=<whsec_...>
+#
+# Then register the webhook endpoint in the Stripe dashboard:
+#   URL: https://<project-ref>.supabase.co/functions/v1/stripe-webhook
+#   Events: checkout.session.completed, checkout.session.expired
+
+project_id = "lumina-vault"
+
+[functions.create-checkout]
+verify_jwt = true
+
+[functions.checkout-status]
+verify_jwt = true
+
+# Stripe cannot send Supabase JWTs — signature verification inside the function
+# is the only auth, so JWT verification is disabled here.
+[functions.stripe-webhook]
+verify_jwt = false

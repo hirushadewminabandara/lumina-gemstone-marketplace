@@ -1,0 +1,6 @@
+{
+  "name": "Lumina Gemstone Marketplace",
+  "description": "High-end luxury gemstone marketplace with Tinder-style swipe mechanics, real-time filters, and certificate verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

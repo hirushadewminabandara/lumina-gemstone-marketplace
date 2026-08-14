@@ -1,0 +1,64 @@
+# Lumina Gemstone Marketplace — Progress Log
+
+## Expo Port (ISO + android/)
+All 14 port-checklist items were verified complete and the checklist was removed.
+Verification at completion (still green, re-run 2026-08-13):
+- [x] `npx tsc --noEmit` — clean
+- [x] `npx expo-doctor` — 20/20 checks passed
+- [x] `npx expo export --platform all` — bundles build for both platforms
+- [x] 1:1 parity with Kotlin project maintained
+
+## Security Audit — Completed 2026-08-13
+- [x] 1 (HIGH) Plaintext GEMINI_API_KEY in `Android/.env` — value replaced with placeholder;
+      key REVOKED by owner in Google AI Studio 2026-08-13. `Android/.env.example` created.
+      Dead `implementation(libs.firebase.ai)` removed from `Android/app/build.gradle.kts`.
+- [x] 2 (MEDIUM) Fake login — decorative password field removed from LoginScreen (TSX + Kotlin);
+      buttons/footer relabeled ("Continue as Buyer/Seller Dealer", "demo guest").
+- [x] 3 (MEDIUM) Fabricated security claims (blockchain, Swiss escrow, Lloyd's, GIA verified,
+      digital signatures) — relabeled as demo in CertificatePreviewDialog, BuyConfirmationDialog,
+      GemDetailSheet, ProfileScreen, HowToUseScreen (TSX + Kotlin, 1:1 strings).
+- [x] 4 (LOW) `expo-font` — was briefly flagged unused and removed; RETRACTED: it is a required
+      peer dependency of `@expo/vector-icons` (doctor failed without it). Reinstalled
+      `expo-font@~57.0.1` via `npx expo install`; doctor back to 20/20.
+- [x] Gitignore hardening — root `.gitignore` created; `ISO + android/.gitignore` now covers
+      `.env`, `.env.*` (with `!.env.example`); Android already covered.
+- [x] Docs corrected — `Android/CLAUDE.md` no longer claims Gemini AI / firebase.ai is in use.
+- [x] Final verification 2026-08-13: tsc clean, expo-doctor 20/20, export OK, secret/claim
+      greps clean on both projects.
+
+## Supabase + Stripe Integration — Completed 2026-08-13
+- [x] Expo-only (parity intentionally broken with Kotlin; AGENTS.md updated).
+- [x] Client: `src/data/supabase.ts` (client + expo-secure-store token storage),
+      `src/data/auth.ts` (email/password), `src/data/gemRepository.ts`
+      (catalog/favorites/purchases/certificates/checkout, local GemData fallback).
+- [x] GemViewModel: real auth state, DB-backed catalog/favorites/purchases,
+      Stripe checkout flow (create-checkout → WebBrowser → AppState resume → poll
+      checkout-status), guest mode, sign out.
+- [x] LoginScreen: real sign-in/sign-up UI with validation + friendly errors.
+- [x] ProfileScreen / GemDetailSheet / BuyConfirmationDialog / CertificatePreviewDialog /
+      HowToUseScreen: real Stripe/Supabase labels; certificates locked until purchased.
+- [x] Backend: `/supabase/migrations/0001_init.sql` (gems, favorites, purchases,
+      certificates — RLS on all, policies scoped to auth.uid(), WITH CHECK on writes),
+      `0002_seed_gems.sql` (generated from GemData via `scripts/genGemSeed.mjs`).
+- [x] Edge Functions: `create-checkout` (server-side price, atomic stock claim,
+      duplicate-purchase guard), `checkout-status` (scoped to caller), `stripe-webhook`
+      (signature-verified, issues certificate, restores stock on expiry).
+- [x] Secrets split: `EXPO_PUBLIC_SUPABASE_URL`/`EXPO_PUBLIC_SUPABASE_ANON_KEY` in the
+      Expo app (public by design); `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`/
+      `SUPABASE_SERVICE_ROLE_KEY` only as Edge Function secrets.
+- [x] Verification: tsc clean, expo-doctor 20/20, expo export both platforms.
+
+## Open / Tracked
+- [ ] DEPLOY (owner, manual): create Supabase project → fill `ISO + android/.env` →
+      `supabase link` + `db push` + `functions deploy` + `secrets set` →
+      register Stripe webhook for `checkout.session.completed` + `.expired`.
+- [ ] `npm audit` — 18 vulns (11 high, 7 moderate) in Expo/Metro dev toolchain
+      (image-size CWE-835, uuid, xcode, metro chain). NOT fixable without breaking the
+      SDK 57 / Expo Go pin. Not reachable from the shipped bundle. Re-check at each
+      Expo 57.x point release; do NOT run `npm audit fix --force`.
+- [x] `git init` completed 2026-08-14 — fresh repo, zero history, so nothing captured.
+      Verified via `git check-ignore`: `Android/.env` + `ISO + android/.env` both ignored
+      (exit 0); `.env.example` files NOT ignored (exit 1, correct — placeholders only,
+      tracked intentionally). Contents re-checked: Android `.env` comments/placeholder,
+      Expo `.env` has public Supabase URL + placeholder anon key.
+

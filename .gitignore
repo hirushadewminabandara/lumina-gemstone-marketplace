@@ -1,0 +1,18 @@
+# Root ignore for the workspace. The two sub-projects have their own
+# .gitignore files; this covers anything at the workspace level and
+# acts as a safety net for secrets.
+
+# Secrets — never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.jks
+*.keystore
+debug.keystore
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
