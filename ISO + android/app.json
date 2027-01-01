@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Lumina Vault",
-    "slug": "lumina-vault",
+    "slug": "hirusha-dewmina",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -43,6 +43,12 @@
       ],
       "expo-web-browser",
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "fc55b261-90bc-4572-82a1-b76b5d43580d"
+      }
+    },
+    "owner": "hirushadewminas-team"
   }
 }

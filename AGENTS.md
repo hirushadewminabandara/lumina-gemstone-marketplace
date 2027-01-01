@@ -8,6 +8,7 @@ Two independent projects live side by side in this repo — they are NOT wired t
 ## ISO + android (Expo port)
 
 ### Commands (run inside `ISO + android/`)
+- **EAS:** linked to project `hirusha-dewmina` (`fc55b261-90bc-4572-82a1-b76b5d43580d`, owner `hirushadewminas-team`) via `eas init --id`. The app.json `slug` was aligned to `hirusha-dewmina` to match the EAS project; display name stays "Lumina Vault".
 - `npm start` — start dev server; scan QR with Expo Go (Android or iOS)
 - `npx tsc --noEmit` — typecheck (no separate lint configured)
 - `npx expo-doctor` — validate project config against the SDK
