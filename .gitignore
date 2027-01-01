@@ -16,3 +16,6 @@ debug.keystore
 Thumbs.db
 .idea/
 .vscode/
+
+# Expo local state
+.expo/

@@ -37,9 +37,9 @@ export async function signOutSession(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-export function onAuthStateChange(callback: () => void): () => void {
+export function onAuthStateChange(callback: (event: string) => void): () => void {
   if (!supabase) return () => {};
-  const { data } = supabase.auth.onAuthStateChange(() => callback());
+  const { data } = supabase.auth.onAuthStateChange((event) => callback(event));
   return () => data.subscription.unsubscribe();
 }
 

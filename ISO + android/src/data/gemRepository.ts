@@ -84,18 +84,25 @@ export function rowToGemstone(row: GemRow): Gemstone {
   };
 }
 
-// Fetch the live catalog. Falls back to the bundled local catalog on any failure
-// (offline, backend not configured, or DB not seeded yet).
-export async function fetchCatalog(): Promise<Gemstone[]> {
-  if (!supabase) return SAMPLE_GEMSTONES;
+// Fetch the live catalog as raw DB rows (cacheable JSON). Returns null when the
+// backend is not configured, unreachable, or the DB has no rows — callers decide
+// whether to fall back to the bundled catalog or keep the on-device cache.
+export async function fetchCatalogRows(): Promise<GemRow[] | null> {
+  if (!supabase) return null;
   const { data, error } = await supabase
     .from('gems')
     .select('*')
     .order('created_at', { ascending: true });
-  if (error || !data) return SAMPLE_GEMSTONES;
+  if (error || !data) return null;
   const rows = data as GemRow[];
-  if (rows.length === 0) return SAMPLE_GEMSTONES;
-  return rows.map(rowToGemstone);
+  return rows.length === 0 ? null : rows;
+}
+
+// Fetch the live catalog. Falls back to the bundled local catalog on any failure
+// (offline, backend not configured, or DB not seeded yet).
+export async function fetchCatalog(): Promise<Gemstone[]> {
+  const rows = await fetchCatalogRows();
+  return rows ? rows.map(rowToGemstone) : SAMPLE_GEMSTONES;
 }
 
 export async function fetchFavoriteSlugs(user: User): Promise<Set<string>> {

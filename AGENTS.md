@@ -37,6 +37,7 @@ Two independent projects live side by side in this repo — they are NOT wired t
 
 ### Gotchas
 - State lives in `src/ui/GemViewModel.tsx`. Catalog loads from Supabase with the bundled `GemData.ts` as offline fallback; local images resolve by slug.
+- **Startup caching (stale-while-revalidate):** `src/data/cache.ts` persists the catalog (raw `GemRow[]`) + per-user favorites/purchases/certificates via `@react-native-async-storage/async-storage` (bundled in Expo Go). The ViewModel hydrates instantly from cache, then refreshes from Supabase in the background and writes the cache back. Auth tokens stay in `expo-secure-store` — AsyncStorage is only for non-sensitive user data. Cache keys are versioned (`lumina.catalog.v1`, `lumina.user.<id>.*.v1`); bump `KEY_VERSION` if the schema changes. `onAuthStateChange` only reloads user data on `SIGNED_IN`/`USER_UPDATED`/`SIGNED_OUT` — `TOKEN_REFRESHED` (~hourly) must not trigger full re-fetches.
 - Purchases are **digital ownership records** — the buy dialog says so. No physical delivery.
 - Guest mode: browse + favorite locally only; purchases require sign-in.
 - Local gem jpgs live in `assets/gems/` (copied from Android `res/drawable/`); `require()` returns a module id typed as `number` — cast via the `localImage: number` field.

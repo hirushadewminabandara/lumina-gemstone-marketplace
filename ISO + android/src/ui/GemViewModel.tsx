@@ -26,16 +26,25 @@ import {
 } from '../data/auth';
 import {
   CertificateRow,
+  GemRow,
   createCheckout,
   createSellerListing,
-  fetchCatalog,
+  fetchCatalogRows,
   fetchCertificates,
   fetchCheckoutStatus,
   fetchFavoriteSlugs,
   fetchPaidPurchaseSlugs,
   removeSellerListing,
+  rowToGemstone,
   setFavorite,
 } from '../data/gemRepository';
+import {
+  loadCachedCatalog,
+  loadCachedUserData,
+  saveCachedCatalog,
+  saveCachedFavorites,
+  saveCachedUserData,
+} from '../data/cache';
 import { isBackendConfigured } from '../data/supabase';
 import { SAMPLE_GEMSTONES } from '../data/GemData';
 import { DEFAULT_FILTER_STATE, FilterState } from '../model/FilterState';
@@ -154,6 +163,8 @@ export function GemViewModelProvider({ children }: { children: React.ReactNode }
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const authUserRef = useRef<User | null>(null);
   const pendingCheckoutRef = useRef<{ sessionId: string; gemSlug: string } | null>(null);
+  // Monotonic counter so stale async loads (sign-out, account switch) never apply.
+  const loadEpochRef = useRef(0);
 
   authUserRef.current = authUser;
   pendingCheckoutRef.current = pendingCheckout;
@@ -191,52 +202,103 @@ export function GemViewModelProvider({ children }: { children: React.ReactNode }
     toastTimer.current = setTimeout(() => setToastMessage(null), 2800);
   }, []);
 
-  const loadUserData = useCallback(async (user: User) => {
-    const [favorites, purchases, certs, catalog] = await Promise.all([
-      fetchFavoriteSlugs(user),
-      fetchPaidPurchaseSlugs(user),
-      fetchCertificates(user),
-      fetchCatalog(),
-    ]);
-    setSavedGemIds(favorites);
-    setPurchasedGemIds(purchases);
-    setCertificates(certs);
-    setAllGems(catalog);
+  const applyCatalogRows = useCallback((rows: GemRow[]) => {
+    setAllGems(rows.map(rowToGemstone));
   }, []);
 
+  // Background catalog sync: fetch the live catalog and cache it on success. Used
+  // by guests too, so the bundled offline catalog is only a first-run fallback.
+  const refreshCatalog = useCallback(async () => {
+    const rows = await fetchCatalogRows();
+    if (rows) {
+      applyCatalogRows(rows);
+      saveCachedCatalog(rows);
+    }
+  }, [applyCatalogRows]);
+
+  // Stale-while-revalidate: hydrate instantly from the on-device snapshot, then
+  // re-fetch from Supabase in the background and refresh both state and cache.
+  const loadUserData = useCallback(
+    async (user: User) => {
+      const epoch = ++loadEpochRef.current;
+
+      const [cached, cachedRows] = await Promise.all([
+        loadCachedUserData(user.id),
+        loadCachedCatalog(),
+      ]);
+      if (loadEpochRef.current !== epoch) return;
+      setSavedGemIds(new Set(cached.favorites));
+      setPurchasedGemIds(new Set(cached.purchases));
+      setCertificates(cached.certificates);
+      if (cachedRows) applyCatalogRows(cachedRows);
+
+      const [favorites, purchases, certificates] = await Promise.all([
+        fetchFavoriteSlugs(user),
+        fetchPaidPurchaseSlugs(user),
+        fetchCertificates(user),
+      ]);
+      if (loadEpochRef.current !== epoch) return;
+      setSavedGemIds(favorites);
+      setPurchasedGemIds(purchases);
+      setCertificates(certificates);
+      saveCachedUserData(user.id, {
+        favorites: [...favorites],
+        purchases: [...purchases],
+        certificates,
+      });
+      refreshCatalog();
+    },
+    [applyCatalogRows, refreshCatalog]
+  );
+
   const clearUserData = useCallback(() => {
+    loadEpochRef.current++;
     setSavedGemIds(new Set());
     setPurchasedGemIds(new Set());
     setCertificates([]);
     setPendingCheckout(null);
   }, []);
 
-  // Initial session restore + auth state subscription.
+  // Initial session restore + auth state subscription. User data reloads are
+  // limited to the events that actually change it (TOKEN_REFRESHED fires ~hourly
+  // and must not trigger a full re-fetch).
   useEffect(() => {
     let mounted = true;
     (async () => {
       const session = await getCurrentSession();
-      if (mounted) {
-        setAuthUser(session?.user ?? null);
-        setAuthInitializing(false);
-        if (session?.user) await loadUserData(session.user);
+      if (!mounted) return;
+      setAuthUser(session?.user ?? null);
+      setAuthInitializing(false);
+      if (session?.user) {
+        loadUserData(session.user);
+      } else {
+        // Guest: show the cached catalog instantly, refresh in the background.
+        const cachedRows = await loadCachedCatalog();
+        if (mounted && cachedRows) applyCatalogRows(cachedRows);
+        refreshCatalog();
       }
     })();
-    const unsubscribe = onAuthStateChange(() => {
-      getCurrentSession().then((session) => {
-        const user = session?.user ?? null;
+    const unsubscribe = onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
         if (mounted) {
+          setAuthUser(null);
+          clearUserData();
+        }
+      } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        getCurrentSession().then((session) => {
+          if (!mounted) return;
+          const user = session?.user ?? null;
           setAuthUser(user);
           if (user) loadUserData(user);
           else clearUserData();
-        }
-      });
+        });
+      }
     });
     return () => {
       mounted = false;
       unsubscribe();
     };
-  }, [loadUserData, clearUserData]);
+  }, [loadUserData, clearUserData, applyCatalogRows, refreshCatalog]);
 
   // Resume polling: when the user returns from the Stripe checkout browser, verify
   // whether the payment completed (the webhook is the source of truth server-side).
@@ -408,9 +470,10 @@ export function GemViewModelProvider({ children }: { children: React.ReactNode }
       setSellerListedGems((list) => [gem, ...list]);
       setAllGems((list) => [gem, ...list]);
       setCurrentCardIndex(0);
+      refreshCatalog();
       setToastMessage(`✨ Gemstone '${name}' successfully listed for $${fmtMoney(price)}!`);
     },
-    [pushToast]
+    [pushToast, refreshCatalog]
   );
 
   const removeSellerGem = useCallback(
@@ -419,9 +482,10 @@ export function GemViewModelProvider({ children }: { children: React.ReactNode }
       if (user && gem.id.startsWith('seller_')) removeSellerListing(user, gem.id);
       setSellerListedGems((list) => list.filter((g) => g.id !== gem.id));
       setAllGems((list) => list.filter((g) => g.id !== gem.id));
+      refreshCatalog();
       setToastMessage(`Removed ${gem.name} from active listings.`);
     },
-    []
+    [refreshCatalog]
   );
 
   const advanceCard = useCallback(() => {
@@ -430,9 +494,15 @@ export function GemViewModelProvider({ children }: { children: React.ReactNode }
 
   const onSwipeRight = useCallback(
     (gem: Gemstone) => {
-      setSavedGemIds((set) => new Set(set).add(gem.id));
       const user = authUserRef.current;
-      if (user) setFavorite(user, gem.id, true);
+      setSavedGemIds((set) => {
+        const next = new Set(set).add(gem.id);
+        if (user) {
+          setFavorite(user, gem.id, true);
+          saveCachedFavorites(user.id, [...next]);
+        }
+        return next;
+      });
       setToastMessage(`Saved ${gem.name} to Vault!`);
       advanceCard();
     },
@@ -501,17 +571,17 @@ export function GemViewModelProvider({ children }: { children: React.ReactNode }
 
   const toggleSaved = useCallback(
     (gem: Gemstone) => {
+      const user = authUserRef.current;
       setSavedGemIds((set) => {
         const next = new Set(set);
         if (next.has(gem.id)) {
           next.delete(gem.id);
-          const user = authUserRef.current;
           if (user) setFavorite(user, gem.id, false);
         } else {
           next.add(gem.id);
-          const user = authUserRef.current;
           if (user) setFavorite(user, gem.id, true);
         }
+        if (user) saveCachedFavorites(user.id, [...next]);
         return next;
       });
     },
