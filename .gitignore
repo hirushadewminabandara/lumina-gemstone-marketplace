@@ -19,3 +19,6 @@ Thumbs.db
 
 # Expo local state
 .expo/
+
+# Supabase CLI temp state
+supabase/.temp/
