@@ -71,6 +71,8 @@ const rows = parseGems().map((g) => {
     'cert_type',
     'description',
     'seller_name',
+    'is_seller_listing',
+    'in_stock',
   ];
   const values = [
     g.id,
@@ -87,8 +89,10 @@ const rows = parseGems().map((g) => {
     g.certType ?? 'GIA',
     g.description,
     g.sellerName ?? 'Lumina Vault Reserve',
+    g.isSellerListing ?? false,
+    g.inStock ?? true,
   ];
-  return `(${cols.map((c, idx) => (c === 'price' || c === 'carat' ? values[idx] : sql(values[idx]))).join(', ')})`;
+  return `(${cols.map((c, idx) => (c === 'price' || c === 'carat' || typeof values[idx] === 'boolean' ? values[idx] : sql(values[idx]))).join(', ')})`;
 });
 
 console.log(`INSERT INTO gems (slug, name, type, price, carat, clarity, color_grade, color_swatch_hex, cut_grade, origin, certificate_number, cert_type, description, seller_name, is_seller_listing, in_stock) VALUES`);
