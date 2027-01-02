@@ -8,7 +8,7 @@ Two independent projects live side by side in this repo — they are NOT wired t
 ## ISO + android (Expo port)
 
 ### Commands (run inside `ISO + android/`)
-- **EAS:** linked to project `hirusha-dewmina` (`fc55b261-90bc-4572-82a1-b76b5d43580d`, owner `hirushadewminas-team`) via `eas init --id`. The app.json `slug` was aligned to `hirusha-dewmina` to match the EAS project; display name stays "Lumina Vault".
+- **EAS:** linked to project `hirusha-dewmina` (`fc55b261-90bc-4572-82a1-b76b5d43580d`, owner `hirushadewminas-team`) via `eas init --id`. The app.json `slug` was aligned to `hirusha-dewmina` to match the EAS project; display name stays "Lumina Vault". `eas.json` defines development/preview/production profiles; the production keystore is cloud-managed by Expo and versionCode auto-increments (appVersionSource: remote).
 - `npm start` — start dev server; scan QR with Expo Go (Android or iOS)
 - `npx tsc --noEmit` — typecheck (no separate lint configured)
 - `npx expo-doctor` — validate project config against the SDK
@@ -16,8 +16,8 @@ Two independent projects live side by side in this repo — they are NOT wired t
 - `node scripts/genGemSeed.mjs > ../supabase/seed_gems.sql` — regenerate the DB seed from `src/data/GemData.ts` (re-run after editing GemData, then apply to Supabase)
 
 ### Hard constraints (verified the hard way)
-- **Pinned to Expo SDK 57.** Expo Go on a device only runs the SDK version its bundled native modules match. Do NOT `npm install <pkg>` for Expo modules — always `npx expo install <pkg>` so versions match SDK 57 / Expo Go. (`@supabase/supabase-js` is pure JS — `npm install` is fine for it.)
-- **Managed workflow only.** The app must run in Expo Go: no custom native modules, no `expo prebuild`, no native code. Any new feature must use a module already bundled in Expo Go (see https://docs.expo.dev/versions/v57.0.0/ — the SDK's module list marks "Included in Expo Go").
+- **On Expo SDK 58 (upgraded from 57 on 2027-01-02; tsc + expo-doctor 20/20 verified).** Expo Go on a device only runs the SDK version its bundled native modules match. Do NOT `npm install <pkg>` for Expo modules — always `npx expo install <pkg>` so versions match SDK 58 / Expo Go. (`@supabase/supabase-js` is pure JS — `npm install` is fine for it.)
+- **Managed workflow only.** The app must run in Expo Go: no custom native modules, no `expo prebuild`, no native code. Any new feature must use a module already bundled in Expo Go (see https://docs.expo.dev/versions/v58.0.0/ — the SDK's module list marks "Included in Expo Go").
 - iOS-only quirks handled: `blurRadius` style is iOS-only (use expo-image / gradients instead); serif font must be mapped per-platform (`src/theme/index.ts` SerifFont); camera/photo permissions come from `app.json` `plugins` (expo-image-picker) not manifest files.
 
 ### Parity: INTENTIONALLY BROKEN (backend lives only in the Expo port)
